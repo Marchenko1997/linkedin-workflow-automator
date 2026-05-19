@@ -41,11 +41,13 @@ class ActionRunner:
         """Run the harvest loop; return count of successful actions."""
         count = 0
         scroll_attempts = 0
-        last_buttons_count = 0
+        last_buttons_count = -1
         same_buttons_counter = 0
         stuck_stage = 0
         first_pass = True
         max_scrolls = getattr(spec, "max_scrolls", 40)
+        max_empty_scrolls = getattr(spec, "max_empty_scrolls", 20)
+        empty_scroll_count = 0
 
         while count < target and scroll_attempts < max_scrolls:
             page = self.session.page
@@ -55,19 +57,38 @@ class ActionRunner:
                 print(f"  [DEBUG] Found {len(buttons)} {spec.name} buttons")
                 first_pass = False
 
-            if len(buttons) == last_buttons_count:
-                same_buttons_counter += 1
-            else:
-                same_buttons_counter = 0
-            last_buttons_count = len(buttons)
-
-            if same_buttons_counter >= 5:
-                stuck_stage += 1
-                if not self._behavior._escalate_stuck(stuck_stage):
+            if len(buttons) == 0:
+                # No unreacted buttons visible — query is exhausted, not stuck.
+                # Bail cleanly once the threshold is reached so the caller can
+                # advance to the next query without going through stuck stages.
+                empty_scroll_count += 1
+                if empty_scroll_count >= max_empty_scrolls:
+                    print(
+                        f"  [{spec.name.upper()}] {empty_scroll_count} empty scrolls"
+                        f" — query exhausted, skipping to next"
+                    )
                     break
-                same_buttons_counter = 0
-                last_buttons_count = -1
-                continue
+            else:
+                # Buttons are present: genuine stuck detection applies.
+                if empty_scroll_count > 0:
+                    # Transitioning back from a zero-button stretch — reset so
+                    # the stuck counter doesn't inherit stale state.
+                    empty_scroll_count = 0
+                    last_buttons_count = -1
+
+                if len(buttons) == last_buttons_count:
+                    same_buttons_counter += 1
+                else:
+                    same_buttons_counter = 0
+                last_buttons_count = len(buttons)
+
+                if same_buttons_counter >= 5:
+                    stuck_stage += 1
+                    if not self._behavior._escalate_stuck(stuck_stage):
+                        break
+                    same_buttons_counter = 0
+                    last_buttons_count = -1
+                    continue
 
             btn, key = spec.first_fresh_button(buttons, processed_keys)
 
@@ -97,7 +118,8 @@ class ActionRunner:
                 self._behavior._dismiss_overlays()
                 continue
 
-            print(f"    OK {spec.name}: {key[:40]}...")
+            print()
+            print(f"    [{spec.name.upper()} {count + 1}/{target}] OK: {key[:40]}...")
             spec.on_success(key)
             processed_keys.add(key)
             count += 1
@@ -106,6 +128,7 @@ class ActionRunner:
             stuck_stage = 0
             same_buttons_counter = 0
             last_buttons_count = -1
+            empty_scroll_count = 0
 
             time.sleep(0.5)
             self._behavior._dismiss_overlays()

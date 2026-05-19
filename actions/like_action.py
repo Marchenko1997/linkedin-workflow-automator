@@ -1,6 +1,7 @@
 import random
 import time
 
+from config import LIKES_MAX_EMPTY_SCROLLS
 from config import LIKES_PER_QUERY
 from config import LIKES_QUERIES
 from config import PAUSE_BETWEEN_QUERIES
@@ -11,6 +12,7 @@ from locators.linkedin_locators import LIKE_BUTTON_SELECTOR
 class LikeActionSpec:
     name = "like"
     max_scrolls = 40
+    max_empty_scrolls = LIKES_MAX_EMPTY_SCROLLS
 
     def __init__(self, storage, behavior):
         self._storage = storage
