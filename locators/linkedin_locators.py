@@ -47,7 +47,10 @@ PEOPLE_PROFILE_SELECTOR = "main a[href*='/in/']"
 
 CONNECT_INVITE_SELECTOR = (
     "xpath=//main//button[contains(@aria-label,' to connect')"
-    " or contains(@aria-label,'Invite')]"
+    " or contains(@aria-label,'Invite')"
+    " or contains(@aria-label,'\u041f\u0440\u0438\u0433\u043b\u0430\u0441\u0438\u0442\u044c')"  # Пригласить
+    " or contains(@aria-label,'\u0432 \u0441\u0432\u043e\u044e \u0441\u0435\u0442\u044c')"  # в свою сеть
+    " or contains(@aria-label,'\u0423\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u043a\u043e\u043d\u0442\u0430\u043a\u0442')]"  # Установить контакт
 )
 
 CONNECT_INVITE_FOR_PROFILE_SELECTOR = (

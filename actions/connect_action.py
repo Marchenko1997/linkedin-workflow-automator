@@ -52,18 +52,35 @@ class ConnectAction:
         )
         return total
 
+    _TEXT_SELECTOR = (
+        "xpath=//main//*[(self::button or self::a) and ("
+        "normalize-space(.)='\u0423\u0441\u0442\u0430\u043d\u043e\u0432\u0438\u0442\u044c \u043a\u043e\u043d\u0442\u0430\u043a\u0442'"
+        " or normalize-space(.)='Connect')]"
+    )
+    _KEY_JS = (
+        "el => { const c = el.closest('li') || el.parentElement.parentElement;"
+        " const a = c && c.querySelector('a[href*=\"/in/\"]');"
+        " return a ? a.href.split('?')[0] : (el.getAttribute('aria-label') || ''); }"
+    )
+
+    def _find_connect_candidates(self) -> list:
+        """Return [(key, element)] for connect buttons: by aria-label OR by text."""
+        page = self.session.page
+        found, seen = [], set()
+        for sel in (CONNECT_INVITE_SELECTOR, self._TEXT_SELECTOR):
+            for el in page.query_selector_all(sel):
+                try:
+                    key = el.evaluate(self._KEY_JS)
+                except Exception:
+                    continue
+                if key and key not in seen:
+                    seen.add(key)
+                    found.append((key, el))
+        return found
+
     def _collect_connect_buttons(self) -> list:
         """Snapshot connect-invite buttons from the current people-search page."""
-        buttons = self.session.page.query_selector_all(CONNECT_INVITE_SELECTOR)
-        out = []
-        for btn in buttons:
-            try:
-                label = btn.get_attribute("aria-label") or ""
-                if label:
-                    out.append({"label": label})
-            except Exception:
-                continue
-        return out
+        return [{"label": key} for key, _ in self._find_connect_candidates()]
 
     def _connect_query(self, query: str, max_connects: int) -> int:
         """Outer loop: walk people-search pagination variants until target hit."""
@@ -140,8 +157,9 @@ class ConnectAction:
             visited_profiles.add(profile_key)
 
             try:
-                btn = self.session.page.query_selector(
-                    CONNECT_INVITE_FOR_PROFILE_SELECTOR.format(profile_key=profile_key)
+                btn = next(
+                    (el for k, el in self._find_connect_candidates() if k == profile_key),
+                    None,
                 )
                 if not btn:
                     print(f"    - Button gone: {profile_key}")
