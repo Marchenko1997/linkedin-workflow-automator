@@ -60,3 +60,5 @@ Thumbs.db
 # PLAYWRIGHT CACHE
 # ─────────────────────────────
 .playwright/
+# Local tool settings
+.claude/
